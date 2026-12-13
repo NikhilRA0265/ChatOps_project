@@ -1,5 +1,37 @@
-from google.adk.agents import Agent
 
+import sys
+from pathlib import Path
+
+from google.adk.agents import Agent
+from google.adk.tools.mcp_tool import McpToolset
+from google.adk.tools.mcp_tool.mcp_session_manager import (
+    StdioConnectionParams,
+)
+from mcp import StdioServerParameters
+
+
+# Find the MCP server file
+MCP_SERVER_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "kubernetes_mcp_server"
+    / "server.py"
+)
+
+
+# Connect ADK to our local MCP server
+kubernetes_tools = McpToolset(
+    connection_params=StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command=sys.executable,
+            args=[str(MCP_SERVER_PATH)],
+        ),
+        timeout=10,
+    ),
+    tool_filter=["check_server_status"],
+)
+
+
+# Create our AI agent
 root_agent = Agent(
     name="kubernetes_sre_agent",
     model="gemini-3.5-flash-lite",
@@ -12,16 +44,11 @@ root_agent = Agent(
     2. Help investigate common Kubernetes problems.
     3. Explain possible root causes of errors.
     4. Suggest safe troubleshooting steps.
-    5. Never claim that you inspected a real cluster unless
-       you actually used a tool to inspect it.
+    5. Use the check_server_status tool when asked
+       to check whether the MCP server is working.
 
-    For every troubleshooting question:
-    - Explain what the problem means.
-    - List possible causes.
-    - Suggest how to investigate.
-    - Explain how to verify the solution.
-
+    Never claim that you inspected a real Kubernetes cluster.
     You currently have no connection to a Kubernetes cluster.
-    Be honest about this limitation.
-    """
+    """,
+    tools=[kubernetes_tools],
 )
